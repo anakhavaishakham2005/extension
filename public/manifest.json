@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "AI Privacy Guard",
+  "version": "0.1.0",
+  "description": "Protects sensitive information in AI prompts and tracks AI usage, all locally.",
+  "minimum_chrome_version": "120",
+  "action": {
+    "default_title": "AI Privacy Guard",
+    "default_popup": "src/popup/index.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["storage"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}
