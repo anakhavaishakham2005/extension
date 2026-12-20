@@ -18,5 +18,5 @@
     "resolveJsonModule": true,
     "types": ["chrome", "node", "vitest/globals"]
   },
-  "include": ["src", "tests", "vite.config.ts", "vite.background.config.ts"]
+  "include": ["src", "tests", "vite.config.ts", "vite.background.config.ts", "vite.content.config.ts"]
 }

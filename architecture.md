@@ -6,12 +6,20 @@
 - Offscreen document + Web Worker: Transformers.js inference
 - Popup and dashboard (React): read and write only via the service worker
 
-## Messaging (Phase 2)
-- Requests: `PING`, `OPEN_DASHBOARD`, `GET_SETTINGS`, `SET_SETTINGS` (zod schema in `src/shared/messages.ts`)
+## Messaging
+- Requests: `PING`, `OPEN_DASHBOARD`, `GET_SETTINGS`, `SET_SETTINGS` (zod schemas in `src/shared/messages.ts`)
 - Reply: `{ ok: true, data } | { ok: false, error }`; errors never echo message contents
-- Broadcast: `SETTINGS_UPDATED` from service worker to open extension pages
+- Broadcast `SETTINGS_UPDATED` reaches extension pages only; content scripts watch `chrome.storage.onChanged`
 - Service worker accepts only `sender.id === chrome.runtime.id`
-- UI uses `sendRequest` / `onBroadcast` from `src/shared/client.ts`
+
+## Content layer (Phase 3)
+- `adapters/*`: per-site selector config (`PlatformAdapter` interface); all site-specific DOM knowledge lives here
+- `adapters/dom.ts`: shared read/replace helpers for textarea and contenteditable, visibility checks, heuristic input fallback
+- `adapterRuntime.ts`: platform-independent observer; callbacks for input text, submission, responses, status
+- Submission = Enter (no Shift) or send click, then the input must clear within 3 s
+- Response completion = text stable for 1 s and platform not generating
+- `live` flag separates new responses from old chat history
+- Only new messages and the last two are re-read per scan
 
 ## Storage
 - IndexedDB: analytics only (no prompts, no PII)
@@ -21,6 +29,7 @@
 ## Build
 - `vite build` -> popup and dashboard pages (+ copies `public/`)
 - `vite build --config vite.background.config.ts` -> `dist/background.js`
+- `vite build --config vite.content.config.ts` -> `dist/content.js`
 
 ## Decisions
 - Service worker is the single writer

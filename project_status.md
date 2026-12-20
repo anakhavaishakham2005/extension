@@ -1,13 +1,13 @@
 # Project Status
 
 ## Current phase
-Phase 2: MV3 foundation (awaiting user confirmation)
+Phase 3: Platform adapters (awaiting user confirmation, live-site check pending)
 
 ## Completed phases
-- Phase 1: Project setup (user ran checks; CSS typing fixed via `src/vite-env.d.ts`)
+- Phase 1: Project setup
+- Phase 2: MV3 foundation, messaging, popup/dashboard routing
 
 ## Pending phases
-3. Platform adapters
 4. Usage tracking and tab sessions
 5. IndexedDB, popup, dashboard, charts, heatmap
 6. Regex PII detection
@@ -21,17 +21,20 @@ Phase 2: MV3 foundation (awaiting user confirmation)
 14. Security audit, tests, packaging
 
 ## Implemented functionality
-- MV3 manifest, service worker (`background.js`), strict CSP
-- Typed, zod-validated messaging (requests, replies, broadcasts)
-- Minimal settings service (platform toggles) in chrome.storage.local
-- Popup (status + dashboard button), dashboard with hash routing (10 sections)
-- Dashboard tab reuse (focus existing instead of duplicating)
+- MV3 manifest, service worker, validated messaging, settings, popup, dashboard
+- Adapters for ChatGPT, Claude, Gemini (selector lists + heuristic fallback)
+- AdapterRuntime: input monitoring, submission detection (input must clear), response streaming/completion, status
+- Content script that starts/stops live with the dashboard platform toggles
+- Debug logging of lengths/counts only (`[AIPG]` in the page console)
 
 ## Known issues
+- Selectors are unverified against the live sites; fix after the live check
 - No extension icons yet
-- If the dashboard tab is navigated to another site, the next "open" may focus that tab
+- Dashboard tab navigated to another site may be focused on next "open"
+- Text replacement (`writeInputText`) is unit-tested only with mocks; verified on real sites in Phase 10
 
 ## Decisions
 - Phase 8 (mapping) before Phase 9 (confirmation popup)
-- Manifest is static in `public/`; background built as IIFE by `vite.background.config.ts`
+- Manifest is static in `public/`; background and content built as IIFE bundles
+- Content script learns about settings via `chrome.storage.onChanged` (runtime.sendMessage does not reach content scripts)
 - Model: `Xenova/bert-base-NER` (q8, about 110 MB), re-verify in Phase 7

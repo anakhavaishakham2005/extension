@@ -6,9 +6,10 @@
 - `npm.cmd test`
 - `npm.cmd run build`
 
-## Phase 2 results
+## Phase 3 results
 - Automated: (fill in after running)
-- Manual: load `dist` in Chrome; popup shows "Background: connected"; dashboard opens once and is reused; AI Platforms toggles persist after reload
+- Live check: reload extension, open each site, read `[AIPG] status` in the console (record results here)
 
 ## Known limitations
+- Adapter unit tests use mock DOM written from my selector assumptions; they do not prove the live sites match
 - E2E tests will use local mock AI pages, not the real sites
