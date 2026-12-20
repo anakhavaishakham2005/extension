@@ -1,10 +1,13 @@
+import { resolveCaller } from './caller';
 import { forgetDashboardTab } from './dashboard';
 import { handleRequest } from './router';
+import { registerTrackingListeners } from './tracking';
+
+registerTrackingListeners();
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
-  // Accept messages from this extension only.
-  if (sender.id !== chrome.runtime.id) return false;
-  void handleRequest(message).then(sendResponse);
+  const caller = resolveCaller(sender, chrome.runtime.id, chrome.runtime.getURL(''));
+  void handleRequest(message, caller).then(sendResponse);
   return true; // keep the channel open for the async response
 });
 

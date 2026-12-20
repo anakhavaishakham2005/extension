@@ -1,11 +1,16 @@
 import { z } from 'zod';
+import { PlatformSchema } from './platform';
 import { SettingsSchema, type Settings } from './settings';
+import type { TodaySnapshot } from './stats';
 
 export const RequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('PING') }),
   z.object({ type: z.literal('OPEN_DASHBOARD') }),
   z.object({ type: z.literal('GET_SETTINGS') }),
   z.object({ type: z.literal('SET_SETTINGS'), settings: SettingsSchema }),
+  z.object({ type: z.literal('GET_TODAY') }),
+  z.object({ type: z.literal('TAB_HELLO'), platform: PlatformSchema }),
+  z.object({ type: z.literal('PROMPT_SUBMITTED'), eventId: z.string().min(1).max(64) }),
 ]);
 
 export type AppRequest = z.infer<typeof RequestSchema>;
@@ -16,6 +21,9 @@ export interface ResponseMap {
   OPEN_DASHBOARD: { tabId: number | null };
   GET_SETTINGS: Settings;
   SET_SETTINGS: Settings;
+  GET_TODAY: TodaySnapshot;
+  TAB_HELLO: { sessionId: string | null };
+  PROMPT_SUBMITTED: { counted: boolean };
 }
 
 export type Reply<T extends RequestType> =

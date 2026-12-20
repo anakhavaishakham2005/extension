@@ -1,6 +1,9 @@
-export type Platform = 'chatgpt' | 'claude' | 'gemini';
+import { z } from 'zod';
 
-export const PLATFORMS: readonly Platform[] = ['chatgpt', 'claude', 'gemini'] as const;
+export const PlatformSchema = z.enum(['chatgpt', 'claude', 'gemini']);
+export type Platform = z.infer<typeof PlatformSchema>;
+
+export const PLATFORMS: readonly Platform[] = PlatformSchema.options;
 
 export const PLATFORM_LABELS: Record<Platform, string> = {
   chatgpt: 'ChatGPT',

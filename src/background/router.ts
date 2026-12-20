@@ -1,23 +1,38 @@
 import {
   RequestSchema,
-  type AppRequest,
   type Broadcast,
   type Reply,
   type RequestType,
 } from '../shared/messages';
 import { getSettings, saveSettings } from '../settings/settingsService';
+import type { Caller } from './caller';
 import { openDashboard } from './dashboard';
+import { trackingApi } from './tracking';
+
+const ALLOWED: Record<RequestType, readonly Caller['kind'][]> = {
+  PING: ['extension'],
+  OPEN_DASHBOARD: ['extension'],
+  GET_SETTINGS: ['extension', 'content'],
+  SET_SETTINGS: ['extension'],
+  GET_TODAY: ['extension'],
+  TAB_HELLO: ['content'],
+  PROMPT_SUBMITTED: ['content'],
+};
+
+const FORBIDDEN = { ok: false, error: 'Forbidden' } as const;
 
 function broadcast(message: Broadcast): void {
   // Fails harmlessly when no extension page is open.
   chrome.runtime.sendMessage(message).catch(() => undefined);
 }
 
-/** Validates and handles one request. Never throws and never echoes message contents in errors. */
-export async function handleRequest(raw: unknown): Promise<Reply<RequestType>> {
+/** Validates, authorizes and handles one request. Never throws and never echoes message contents. */
+export async function handleRequest(raw: unknown, caller: Caller | null): Promise<Reply<RequestType>> {
+  if (caller === null) return FORBIDDEN;
   const parsed = RequestSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: 'Invalid message' };
-  const request: AppRequest = parsed.data;
+  const request = parsed.data;
+  if (!ALLOWED[request.type].includes(caller.kind)) return FORBIDDEN;
 
   try {
     switch (request.type) {
@@ -32,8 +47,21 @@ export async function handleRequest(raw: unknown): Promise<Reply<RequestType>> {
         return { ok: true, data: await getSettings() };
       case 'SET_SETTINGS': {
         const saved = await saveSettings(request.settings);
+        await trackingApi.settingsChanged(saved);
         broadcast({ type: 'SETTINGS_UPDATED', settings: saved });
         return { ok: true, data: saved };
+      }
+      case 'GET_TODAY':
+        return { ok: true, data: await trackingApi.getToday() };
+      case 'TAB_HELLO': {
+        if (caller.kind !== 'content' || request.platform !== caller.platform) return FORBIDDEN;
+        const sessionId = await trackingApi.tabHello(caller.tabId, caller.platform);
+        return { ok: true, data: { sessionId } };
+      }
+      case 'PROMPT_SUBMITTED': {
+        if (caller.kind !== 'content') return FORBIDDEN;
+        const counted = await trackingApi.promptSubmitted(caller.tabId, caller.platform, request.eventId);
+        return { ok: true, data: { counted } };
       }
     }
   } catch {

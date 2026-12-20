@@ -16,7 +16,12 @@ function createRuntime(platform: Platform): AdapterRuntime {
       window.clearTimeout(inputLogTimer);
       inputLogTimer = window.setTimeout(() => debug('input', { length: text.length }), 500);
     },
-    onPromptSubmitted: () => debug('prompt-submitted'),
+    onPromptSubmitted: () => {
+      void sendRequest<'PROMPT_SUBMITTED'>({
+        type: 'PROMPT_SUBMITTED',
+        eventId: crypto.randomUUID(),
+      }).then((reply) => debug('prompt-submitted', { counted: reply.ok && reply.data.counted }));
+    },
     onResponse: (update) => {
       if (update.complete) debug('response-complete', { length: update.text.length, live: update.live });
     },
@@ -29,6 +34,9 @@ function apply(platform: Platform, enabled: boolean): void {
     runtime = createRuntime(platform);
     runtime.start();
     debug('adapter-started', { platform });
+    void sendRequest<'TAB_HELLO'>({ type: 'TAB_HELLO', platform }).then((reply) =>
+      debug('session', { registered: reply.ok && reply.data.sessionId !== null }),
+    );
   } else if (!enabled && runtime !== null) {
     runtime.stop();
     runtime = null;
