@@ -1,5 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { AnalyticsPage } from './pages/AnalyticsPage';
+import { CalendarPage } from './pages/CalendarPage';
+import { OverviewPage } from './pages/OverviewPage';
 import { PlatformsPage } from './pages/PlatformsPage';
+import { UsageLimitsPage } from './pages/UsageLimitsPage';
 
 const SECTIONS = [
   { id: 'overview', label: 'Overview' },
@@ -21,6 +25,28 @@ function readSection(): SectionId {
   return SECTIONS.find((section) => section.id === hash)?.id ?? 'overview';
 }
 
+function renderSection(id: SectionId, label: string): ReactNode {
+  switch (id) {
+    case 'overview':
+      return <OverviewPage />;
+    case 'analytics':
+      return <AnalyticsPage />;
+    case 'calendar':
+      return <CalendarPage />;
+    case 'platforms':
+      return <PlatformsPage />;
+    case 'limits':
+      return <UsageLimitsPage />;
+    default:
+      return (
+        <>
+          <h2 className="mb-2 text-xl font-semibold">{label}</h2>
+          <p className="text-sm text-gray-600">Coming in a later phase.</p>
+        </>
+      );
+  }
+}
+
 export function App() {
   const [section, setSection] = useState<SectionId>(readSection);
 
@@ -34,7 +60,7 @@ export function App() {
 
   return (
     <div className="flex min-h-screen">
-      <nav className="w-60 border-r border-gray-200 p-4">
+      <nav className="w-60 shrink-0 border-r border-gray-200 p-4">
         <h1 className="mb-4 text-lg font-semibold">AI Privacy Guard</h1>
         <ul className="space-y-1 text-sm">
           {SECTIONS.map((s) => (
@@ -51,16 +77,7 @@ export function App() {
           ))}
         </ul>
       </nav>
-      <main className="flex-1 p-6">
-        {section === 'platforms' ? (
-          <PlatformsPage />
-        ) : (
-          <>
-            <h2 className="mb-2 text-xl font-semibold">{current?.label}</h2>
-            <p className="text-sm text-gray-600">Coming in a later phase.</p>
-          </>
-        )}
-      </main>
+      <main className="min-w-0 flex-1 p-6">{renderSection(section, current?.label ?? '')}</main>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { PLATFORMS, PLATFORM_LABELS, type Platform } from '../../shared/platform';
-import { useSettings } from '../useSettings';
+import { useSettings } from '../../ui/useSettings';
 
 export function PlatformsPage() {
   const { settings, error, update } = useSettings();

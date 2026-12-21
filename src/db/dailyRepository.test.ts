@@ -33,4 +33,12 @@ describe('dailyRepository', () => {
   it('returns an empty list for a day without data', async () => {
     expect(await dailyRepository.getDay('2030-01-01')).toEqual([]);
   });
+
+  it('queries a date range inclusively', async () => {
+    for (const date of ['2026-01-04', '2026-01-05', '2026-01-06', '2026-01-07']) {
+      await dailyRepository.addActiveMs(date, 'claude', 1000);
+    }
+    const rows = await dailyRepository.getRange('2026-01-05', '2026-01-06');
+    expect(rows.map((r) => r.date).sort()).toEqual(['2026-01-05', '2026-01-06']);
+  });
 });

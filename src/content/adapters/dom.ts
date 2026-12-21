@@ -106,6 +106,18 @@ function replaceInTextControl(el: HTMLTextAreaElement | HTMLInputElement, text: 
   return el.value === text;
 }
 
+function tryPaste(el: HTMLElement, text: string): boolean {
+  try {
+    const data = new DataTransfer();
+    data.setData('text/plain', text);
+    const paste = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+    el.dispatchEvent(paste);
+    return paste.defaultPrevented;
+  } catch {
+    return false;
+  }
+}
+
 function replaceInContentEditable(el: HTMLElement, text: string): boolean {
   el.focus();
   const selection = window.getSelection();
@@ -116,18 +128,7 @@ function replaceInContentEditable(el: HTMLElement, text: string): boolean {
   selection.addRange(range);
 
   // Editors such as ProseMirror handle paste well, so try that first.
-  let pasteHandled = false;
-  try {
-    const data = new DataTransfer();
-    data.setData('text/plain', text);
-    const paste = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
-    el.dispatchEvent(paste);
-    pasteHandled = paste.defaultPrevented;
-  } catch {
-    pasteHandled = false;
-  }
-
-  if (!pasteHandled) {
+  if (!tryPaste(el, text)) {
     if (typeof document.execCommand !== 'function') return false;
     if (!document.execCommand('insertText', false, text)) return false;
   }

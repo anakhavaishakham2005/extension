@@ -17,10 +17,15 @@ export const chromeSessionStore: KeyValueStore = {
   },
 };
 
-/** Active tab of the focused, non-minimized browser window while the user is active. */
-export async function getActiveTabId(): Promise<number | null> {
-  const idleState = await chrome.idle.queryState(IDLE_SECONDS);
-  if (idleState !== 'active') return null;
+/**
+ * Active tab of the browser window while the user is active.
+ * `ignoreFocus` is used while the toolbar popup is open, because the popup takes window focus.
+ */
+export async function getActiveTabId(options: { ignoreFocus?: boolean } = {}): Promise<number | null> {
+  if (typeof chrome.idle?.queryState === 'function') {
+    const idleState = await chrome.idle.queryState(IDLE_SECONDS);
+    if (idleState !== 'active') return null;
+  }
 
   let win: chrome.windows.Window;
   try {
@@ -28,7 +33,8 @@ export async function getActiveTabId(): Promise<number | null> {
   } catch {
     return null;
   }
-  if (!win.focused || win.state === 'minimized' || win.id === undefined) return null;
+  if (win.id === undefined || win.state === 'minimized') return null;
+  if (!win.focused && options.ignoreFocus !== true) return null;
 
   const [tab] = await chrome.tabs.query({ active: true, windowId: win.id });
   return tab?.id ?? null;

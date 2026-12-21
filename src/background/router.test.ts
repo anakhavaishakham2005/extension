@@ -10,12 +10,14 @@ vi.mock('./tracking', () => ({
     tabHello: vi.fn(),
     promptSubmitted: vi.fn(),
     getToday: vi.fn(),
+    getRange: vi.fn(),
     settingsChanged: vi.fn(),
   },
 }));
 
 const EXT: Caller = { kind: 'extension' };
 const CONTENT: Caller = { kind: 'content', tabId: 7, platform: 'claude' };
+const FORBIDDEN = { ok: false, error: 'Forbidden' };
 
 const sendMessage = vi.fn<(message: unknown) => Promise<void>>(() => Promise.resolve());
 
@@ -58,12 +60,12 @@ describe('handleRequest', () => {
   });
 
   it('rejects untrusted callers', async () => {
-    expect(await handleRequest({ type: 'PING' }, null)).toEqual({ ok: false, error: 'Forbidden' });
+    expect(await handleRequest({ type: 'PING' }, null)).toEqual(FORBIDDEN);
   });
 
   it('does not let content scripts change settings', async () => {
     const reply = await handleRequest({ type: 'SET_SETTINGS', settings: DEFAULT_SETTINGS }, CONTENT);
-    expect(reply).toEqual({ ok: false, error: 'Forbidden' });
+    expect(reply).toEqual(FORBIDDEN);
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
@@ -73,7 +75,7 @@ describe('handleRequest', () => {
   });
 
   it('persists settings, informs tracking and broadcasts the update', async () => {
-    const next = { enabledPlatforms: { chatgpt: false, claude: true, gemini: true } };
+    const next = { ...DEFAULT_SETTINGS, enabledPlatforms: { chatgpt: false, claude: true, gemini: true } };
     const saved = await handleRequest({ type: 'SET_SETTINGS', settings: next }, EXT);
     expect(saved).toEqual({ ok: true, data: next });
     expect(trackingApi.settingsChanged).toHaveBeenCalledWith(next);
@@ -96,7 +98,7 @@ describe('handleRequest', () => {
 
   it('rejects a hello that claims another platform than the sender page', async () => {
     const reply = await handleRequest({ type: 'TAB_HELLO', platform: 'chatgpt' }, CONTENT);
-    expect(reply).toEqual({ ok: false, error: 'Forbidden' });
+    expect(reply).toEqual(FORBIDDEN);
     expect(trackingApi.tabHello).not.toHaveBeenCalled();
   });
 
@@ -119,6 +121,15 @@ describe('handleRequest', () => {
     };
     vi.mocked(trackingApi.getToday).mockResolvedValue(snapshot);
     expect(await handleRequest({ type: 'GET_TODAY' }, EXT)).toEqual({ ok: true, data: snapshot });
-    expect(await handleRequest({ type: 'GET_TODAY' }, CONTENT)).toEqual({ ok: false, error: 'Forbidden' });
+    expect(await handleRequest({ type: 'GET_TODAY' }, CONTENT)).toEqual(FORBIDDEN);
+  });
+
+  it('returns range records to extension pages and rejects bad ranges', async () => {
+    vi.mocked(trackingApi.getRange).mockResolvedValue([]);
+    const request = { type: 'GET_RANGE', from: '2026-01-01', to: '2026-01-31' };
+    expect(await handleRequest(request, EXT)).toEqual({ ok: true, data: { records: [] } });
+    expect(trackingApi.getRange).toHaveBeenCalledWith('2026-01-01', '2026-01-31');
+    expect(await handleRequest(request, CONTENT)).toEqual(FORBIDDEN);
+    expect((await handleRequest({ ...request, from: 'bad' }, EXT)).ok).toBe(false);
   });
 });

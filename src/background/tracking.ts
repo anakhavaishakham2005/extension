@@ -1,22 +1,25 @@
 import { dailyRepository } from '../db/dailyRepository';
+import { dateSpanDays } from '../shared/aggregate';
 import { debug } from '../shared/logger';
 import { PLATFORMS, type Platform } from '../shared/platform';
 import type { Settings } from '../shared/settings';
-import { buildTodaySnapshot, type TodaySnapshot } from '../shared/stats';
+import { buildTodaySnapshot, type DailyRecord, type TodaySnapshot } from '../shared/stats';
 import { getSettings } from '../settings/settingsService';
 import { SessionRegistry } from '../tracking/sessionRegistry';
 import { localDateKey } from '../tracking/time';
 import { TrackingEngine } from '../tracking/trackingEngine';
 import { chromeSessionStore, getActiveTabId, getTabPlatform, IDLE_SECONDS } from './browserEnv';
+import { isPopupOpen, registerPopupPresence } from './popupPresence';
 
 const HEARTBEAT_ALARM = 'tracking-heartbeat';
+const MAX_RANGE_DAYS = 400;
 
 const engine = new TrackingEngine({
   now: () => Date.now(),
   sessions: new SessionRegistry(chromeSessionStore, () => crypto.randomUUID(), () => Date.now()),
   kv: chromeSessionStore,
   daily: dailyRepository,
-  getActiveTabId,
+  getActiveTabId: () => getActiveTabId({ ignoreFocus: isPopupOpen() }),
   getTabPlatform,
 });
 
@@ -60,6 +63,13 @@ export const trackingApi = {
       return buildTodaySnapshot(date, records, await engine.getActivePlatform());
     }),
 
+  getRange: (from: string, to: string): Promise<DailyRecord[]> =>
+    serialize(async () => {
+      if (to < from || dateSpanDays(from, to) > MAX_RANGE_DAYS) throw new Error('range');
+      await engine.reconcile();
+      return dailyRepository.getRange(from, to);
+    }),
+
   settingsChanged: (settings: Settings): Promise<void> =>
     serialize(async () => {
       for (const platform of PLATFORMS) {
@@ -69,7 +79,7 @@ export const trackingApi = {
 };
 
 async function init(): Promise<void> {
-  chrome.idle.setDetectionInterval(IDLE_SECONDS);
+  chrome.idle?.setDetectionInterval(IDLE_SECONDS);
   if (!(await chrome.alarms.get(HEARTBEAT_ALARM))) {
     await chrome.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: 1 });
   }
@@ -81,21 +91,37 @@ async function init(): Promise<void> {
   });
 }
 
+/** A missing API (for example a permission that did not load) skips only that listener. */
+function safely(name: string, register: () => void): void {
+  try {
+    register();
+  } catch {
+    debug('listener-unavailable', { name });
+  }
+}
+
 /** Must be called synchronously at service worker start. */
 export function registerTrackingListeners(): void {
   const reconcile = (): void => fireAndForget(() => engine.reconcile());
 
-  chrome.tabs.onActivated.addListener(reconcile);
-  chrome.windows.onFocusChanged.addListener(reconcile);
-  chrome.idle.onStateChanged.addListener(reconcile);
-  chrome.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === HEARTBEAT_ALARM) reconcile();
-  });
-  chrome.tabs.onRemoved.addListener((tabId) => fireAndForget(() => engine.endSession(tabId)));
-  chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
-    if (changeInfo.status === undefined && changeInfo.url === undefined) return;
-    fireAndForget(() => engine.validateTab(tabId));
-  });
+  safely('tabs.onActivated', () => chrome.tabs.onActivated.addListener(reconcile));
+  safely('windows.onFocusChanged', () => chrome.windows.onFocusChanged.addListener(reconcile));
+  safely('idle.onStateChanged', () => chrome.idle.onStateChanged.addListener(reconcile));
+  safely('alarms.onAlarm', () =>
+    chrome.alarms.onAlarm.addListener((alarm) => {
+      if (alarm.name === HEARTBEAT_ALARM) reconcile();
+    }),
+  );
+  safely('tabs.onRemoved', () =>
+    chrome.tabs.onRemoved.addListener((tabId) => fireAndForget(() => engine.endSession(tabId))),
+  );
+  safely('tabs.onUpdated', () =>
+    chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+      if (changeInfo.status === undefined && changeInfo.url === undefined) return;
+      fireAndForget(() => engine.validateTab(tabId));
+    }),
+  );
+  safely('popupPresence', () => registerPopupPresence(reconcile));
 
   init().catch(() => debug('tracking-error'));
 }

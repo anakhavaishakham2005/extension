@@ -3,8 +3,7 @@ import { forgetDashboardTab } from './dashboard';
 import { handleRequest } from './router';
 import { registerTrackingListeners } from './tracking';
 
-registerTrackingListeners();
-
+// Messaging first, so a failure in tracking setup can never break it.
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   const caller = resolveCaller(sender, chrome.runtime.id, chrome.runtime.getURL(''));
   void handleRequest(message, caller).then(sendResponse);
@@ -14,3 +13,5 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
 chrome.tabs.onRemoved.addListener((tabId) => {
   void forgetDashboardTab(tabId);
 });
+
+registerTrackingListeners();

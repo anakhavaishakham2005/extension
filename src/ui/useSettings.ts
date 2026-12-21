@@ -24,8 +24,12 @@ export function useSettings() {
 
   const update = useCallback(async (next: Settings): Promise<void> => {
     const reply = await sendRequest<'SET_SETTINGS'>({ type: 'SET_SETTINGS', settings: next });
-    if (reply.ok) setSettings(reply.data);
-    else setError(reply.error);
+    if (reply.ok) {
+      setSettings(reply.data);
+      setError(null);
+    } else {
+      setError(reply.error);
+    }
   }, []);
 
   return { settings, error, update };

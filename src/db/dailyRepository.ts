@@ -24,7 +24,13 @@ async function update(
   await tx.done;
 }
 
-export const dailyRepository: DailyStore & { getDay(date: string): Promise<DailyRecord[]> } = {
+export interface DailyRepository extends DailyStore {
+  getDay(date: string): Promise<DailyRecord[]>;
+  /** Records with date in [from, to], inclusive. */
+  getRange(from: string, to: string): Promise<DailyRecord[]>;
+}
+
+export const dailyRepository: DailyRepository = {
   addActiveMs: (date, platform, ms) =>
     update(date, platform, (r) => {
       r.activeMs += Math.round(ms);
@@ -40,5 +46,9 @@ export const dailyRepository: DailyStore & { getDay(date: string): Promise<Daily
   async getDay(date) {
     const db = await getDb();
     return db.getAllFromIndex('daily', 'by-date', date);
+  },
+  async getRange(from, to) {
+    const db = await getDb();
+    return db.getAllFromIndex('daily', 'by-date', IDBKeyRange.bound(from, to));
   },
 };

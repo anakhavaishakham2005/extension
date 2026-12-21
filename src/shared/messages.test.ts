@@ -9,11 +9,13 @@ describe('RequestSchema', () => {
     expect(RequestSchema.safeParse({ type: 'SET_SETTINGS', settings: DEFAULT_SETTINGS }).success).toBe(true);
   });
 
-  it('validates tracking requests', () => {
+  it('validates tracking and range requests', () => {
     expect(RequestSchema.safeParse({ type: 'TAB_HELLO', platform: 'claude' }).success).toBe(true);
     expect(RequestSchema.safeParse({ type: 'TAB_HELLO', platform: 'bing' }).success).toBe(false);
     expect(RequestSchema.safeParse({ type: 'PROMPT_SUBMITTED', eventId: 'abc' }).success).toBe(true);
     expect(RequestSchema.safeParse({ type: 'PROMPT_SUBMITTED', eventId: '' }).success).toBe(false);
+    expect(RequestSchema.safeParse({ type: 'GET_RANGE', from: '2026-01-01', to: '2026-01-31' }).success).toBe(true);
+    expect(RequestSchema.safeParse({ type: 'GET_RANGE', from: 'yesterday', to: '2026-01-31' }).success).toBe(false);
   });
 
   it('rejects unknown types and non-objects', () => {

@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { PlatformSchema } from './platform';
 import { SettingsSchema, type Settings } from './settings';
-import type { TodaySnapshot } from './stats';
+import type { DailyRecord, TodaySnapshot } from './stats';
+
+const DateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const RequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('PING') }),
@@ -9,6 +11,7 @@ export const RequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('GET_SETTINGS') }),
   z.object({ type: z.literal('SET_SETTINGS'), settings: SettingsSchema }),
   z.object({ type: z.literal('GET_TODAY') }),
+  z.object({ type: z.literal('GET_RANGE'), from: DateKeySchema, to: DateKeySchema }),
   z.object({ type: z.literal('TAB_HELLO'), platform: PlatformSchema }),
   z.object({ type: z.literal('PROMPT_SUBMITTED'), eventId: z.string().min(1).max(64) }),
 ]);
@@ -22,6 +25,7 @@ export interface ResponseMap {
   GET_SETTINGS: Settings;
   SET_SETTINGS: Settings;
   GET_TODAY: TodaySnapshot;
+  GET_RANGE: { records: DailyRecord[] };
   TAB_HELLO: { sessionId: string | null };
   PROMPT_SUBMITTED: { counted: boolean };
 }

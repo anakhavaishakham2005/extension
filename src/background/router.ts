@@ -15,6 +15,7 @@ const ALLOWED: Record<RequestType, readonly Caller['kind'][]> = {
   GET_SETTINGS: ['extension', 'content'],
   SET_SETTINGS: ['extension'],
   GET_TODAY: ['extension'],
+  GET_RANGE: ['extension'],
   TAB_HELLO: ['content'],
   PROMPT_SUBMITTED: ['content'],
 };
@@ -53,6 +54,8 @@ export async function handleRequest(raw: unknown, caller: Caller | null): Promis
       }
       case 'GET_TODAY':
         return { ok: true, data: await trackingApi.getToday() };
+      case 'GET_RANGE':
+        return { ok: true, data: { records: await trackingApi.getRange(request.from, request.to) } };
       case 'TAB_HELLO': {
         if (caller.kind !== 'content' || request.platform !== caller.platform) return FORBIDDEN;
         const sessionId = await trackingApi.tabHello(caller.tabId, caller.platform);
