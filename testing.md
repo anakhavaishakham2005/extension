@@ -6,16 +6,18 @@
 - `npm.cmd test`
 - `npm.cmd run build`
 
-## Phase 6 results
-- Sandbox run by the assistant (TypeScript strict, ESLint, Vitest, detection + playground only): typecheck clean, lint clean, 75 detection tests passed in 9 files
-- User run in the full project: (fill in after running)
+## Phase 7 results
+- Sandbox run by the assistant (strict TypeScript, ESLint, Vitest; ML, detection and messaging code): typecheck clean, lint clean, 132 tests passed; the offscreen page bundles with Vite and the bundle contains no eval or new Function
+- Not run by the assistant: the real model, Chrome, the full project (fill in after running)
 
-## Manual checklist (Phase 6)
-1. Dashboard > Detection Settings > "Load sample (fake data)": 15 items found, sensitive ones partly hidden
-2. Type "my number is 9876543210": phone found (medium)
-3. Type "order 1234567890 on 2026-01-05, version 3.11.2": nothing found
-4. Type an invalid Aadhaar-like number "2341 2341 2345": nothing found; add the word "Aadhaar:" before it: low confidence
+## Manual checklist (Phase 7)
+1. Model Management: all 4 files OK; "Load model now" reaches "Loaded and ready"
+2. Offscreen console (chrome://extensions > Inspect views: offscreen.html): no red errors
+3. Detection Settings > "Load sample": Priya Nair and Bengaluru appear after about 1 second
+4. "I met Anita Sharma in Mumbai": a name and a location are found
+5. Rename `dist\models\bert-base-NER`, reload the extension: status says files missing and the test page shows "pattern results only"
+6. Network tab of the offscreen page shows no requests outside chrome-extension://
 
 ## Known limitations
-- Detector accuracy is checked with known samples, not a large real-world corpus
-- Charts and live sites are verified manually; E2E tests will use local mock AI pages
+- Model accuracy is not measured on a large corpus
+- E2E tests will use local mock AI pages, not the real sites

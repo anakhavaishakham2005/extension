@@ -12,10 +12,12 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     target: 'es2022',
+    chunkSizeWarningLimit: 1500,
     rollupOptions: {
       input: {
         popup: entry('./src/popup/index.html'),
         dashboard: entry('./src/dashboard/index.html'),
+        offscreen: entry('./src/ml/offscreen.html'),
       },
     },
   },

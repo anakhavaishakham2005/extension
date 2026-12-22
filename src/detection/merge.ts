@@ -13,7 +13,7 @@ function overlaps(a: { start: number; end: number }, b: { start: number; end: nu
  * Keeps a non-overlapping set. Higher confidence wins, then the longer span,
  * then the earlier detector. The result is sorted by position.
  */
-export function resolveOverlaps(matches: readonly RankedMatch[]): RankedMatch[] {
+export function resolveOverlaps<T extends RankedMatch>(matches: readonly T[]): T[] {
   const sorted = [...matches].sort(
     (a, b) =>
       CONFIDENCE_RANK[b.confidence] - CONFIDENCE_RANK[a.confidence] ||
@@ -22,7 +22,7 @@ export function resolveOverlaps(matches: readonly RankedMatch[]): RankedMatch[] 
       a.start - b.start,
   );
 
-  const accepted: RankedMatch[] = []; // kept sorted by start; never overlapping
+  const accepted: T[] = []; // kept sorted by start; never overlapping
   for (const candidate of sorted) {
     // Binary search for the first accepted match that starts at or after the candidate.
     let low = 0;

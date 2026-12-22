@@ -7,6 +7,7 @@ import {
 import { getSettings, saveSettings } from '../settings/settingsService';
 import type { Caller } from './caller';
 import { openDashboard } from './dashboard';
+import { mlApi } from './ml';
 import { trackingApi } from './tracking';
 
 const ALLOWED: Record<RequestType, readonly Caller['kind'][]> = {
@@ -18,6 +19,10 @@ const ALLOWED: Record<RequestType, readonly Caller['kind'][]> = {
   GET_RANGE: ['extension'],
   TAB_HELLO: ['content'],
   PROMPT_SUBMITTED: ['content'],
+  MODEL_STATUS: ['extension'],
+  MODEL_LOAD: ['extension'],
+  MODEL_UNLOAD: ['extension'],
+  NER_DETECT: ['extension', 'content'],
 };
 
 const FORBIDDEN = { ok: false, error: 'Forbidden' } as const;
@@ -65,6 +70,17 @@ export async function handleRequest(raw: unknown, caller: Caller | null): Promis
         if (caller.kind !== 'content') return FORBIDDEN;
         const counted = await trackingApi.promptSubmitted(caller.tabId, caller.platform, request.eventId);
         return { ok: true, data: { counted } };
+      }
+      case 'MODEL_STATUS':
+        return { ok: true, data: await mlApi.status() };
+      case 'MODEL_LOAD':
+        return { ok: true, data: await mlApi.load() };
+      case 'MODEL_UNLOAD':
+        return { ok: true, data: await mlApi.unload() };
+      case 'NER_DETECT': {
+        // Content scripts are keyed by their own tab so two tabs never cancel each other's requests.
+        const key = caller.kind === 'content' ? `tab${caller.tabId}:${request.requestKey}` : request.requestKey;
+        return { ok: true, data: await mlApi.detect(request.text, key, request.requestId) };
       }
     }
   } catch {

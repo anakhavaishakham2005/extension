@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ModelStatus, NerResult } from './ml';
 import { PlatformSchema } from './platform';
 import { SettingsSchema, type Settings } from './settings';
 import type { DailyRecord, TodaySnapshot } from './stats';
@@ -14,6 +15,15 @@ export const RequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('GET_RANGE'), from: DateKeySchema, to: DateKeySchema }),
   z.object({ type: z.literal('TAB_HELLO'), platform: PlatformSchema }),
   z.object({ type: z.literal('PROMPT_SUBMITTED'), eventId: z.string().min(1).max(64) }),
+  z.object({ type: z.literal('MODEL_STATUS') }),
+  z.object({ type: z.literal('MODEL_LOAD') }),
+  z.object({ type: z.literal('MODEL_UNLOAD') }),
+  z.object({
+    type: z.literal('NER_DETECT'),
+    text: z.string().max(100_000),
+    requestKey: z.string().min(1).max(48),
+    requestId: z.number().int().min(0),
+  }),
 ]);
 
 export type AppRequest = z.infer<typeof RequestSchema>;
@@ -28,6 +38,10 @@ export interface ResponseMap {
   GET_RANGE: { records: DailyRecord[] };
   TAB_HELLO: { sessionId: string | null };
   PROMPT_SUBMITTED: { counted: boolean };
+  MODEL_STATUS: ModelStatus;
+  MODEL_LOAD: ModelStatus;
+  MODEL_UNLOAD: ModelStatus;
+  NER_DETECT: NerResult;
 }
 
 export type Reply<T extends RequestType> =

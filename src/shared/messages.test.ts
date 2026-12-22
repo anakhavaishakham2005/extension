@@ -18,6 +18,18 @@ describe('RequestSchema', () => {
     expect(RequestSchema.safeParse({ type: 'GET_RANGE', from: 'yesterday', to: '2026-01-31' }).success).toBe(false);
   });
 
+  it('validates model requests', () => {
+    expect(RequestSchema.safeParse({ type: 'MODEL_STATUS' }).success).toBe(true);
+    expect(RequestSchema.safeParse({ type: 'MODEL_LOAD' }).success).toBe(true);
+    expect(RequestSchema.safeParse({ type: 'MODEL_UNLOAD' }).success).toBe(true);
+    const detect = { type: 'NER_DETECT', text: 'Hi Rahul', requestKey: 'prompt', requestId: 3 };
+    expect(RequestSchema.safeParse(detect).success).toBe(true);
+    expect(RequestSchema.safeParse({ ...detect, requestKey: '' }).success).toBe(false);
+    expect(RequestSchema.safeParse({ ...detect, requestKey: 'k'.repeat(49) }).success).toBe(false);
+    expect(RequestSchema.safeParse({ ...detect, requestId: -1 }).success).toBe(false);
+    expect(RequestSchema.safeParse({ ...detect, text: 'x'.repeat(100_001) }).success).toBe(false);
+  });
+
   it('rejects unknown types and non-objects', () => {
     expect(RequestSchema.safeParse({ type: 'NOPE' }).success).toBe(false);
     expect(RequestSchema.safeParse('PING').success).toBe(false);

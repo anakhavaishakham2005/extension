@@ -2,43 +2,30 @@
 
 ## Overview
 - Content script + per-site adapter (DOM only) -> core (detect, confirm, mask, restore)
-- Service worker: message router, tracking engine, sole writer to storage and IndexedDB
-- Offscreen document + Web Worker: Transformers.js inference
+- Service worker: message router, tracking engine, sole writer to storage and IndexedDB, relay to the offscreen model page
+- Offscreen document (`src/ml/offscreen.html`): hosts Transformers.js and the NER model
 - Popup and dashboard (React): read and write only via the service worker
 
 ## Messaging
-- Requests (zod, `src/shared/messages.ts`): PING, OPEN_DASHBOARD, GET_SETTINGS, SET_SETTINGS, GET_TODAY, GET_RANGE, TAB_HELLO, PROMPT_SUBMITTED
-- Reply: `{ ok: true, data } | { ok: false, error }`; errors never echo message contents
-- Caller authentication (`background/caller.ts`): extension page, or top-frame content script on a supported platform
-- Permissions per message type in `router.ts` (`ALLOWED`)
-- Popup keeps a port (`aipg-popup`) open so popup focus does not pause tracking
+- Requests: PING, OPEN_DASHBOARD, GET_SETTINGS, SET_SETTINGS, GET_TODAY, GET_RANGE, TAB_HELLO, PROMPT_SUBMITTED, MODEL_STATUS, MODEL_LOAD, MODEL_UNLOAD, NER_DETECT
+- Model management is extension-only; `NER_DETECT` is allowed for extension pages and content scripts (content-script keys are prefixed with the tab id)
+- Service worker -> offscreen messages use `{ target: 'offscreen', op }` (validated with zod); the offscreen page accepts only the extension's own non-tab senders
 
-## Content layer
-- `adapters/*`, `adapters/dom.ts`, `adapterRuntime.ts`
+## Local model (Phase 7)
+- Files: `public/models/bert-base-NER/{config.json,tokenizer.json,tokenizer_config.json,onnx/model_quantized.onnx}`; WASM runtime bundled by Vite
+- `ml/nerService.ts`: lazy single-flight load, idle unload, retry cool-down, chunked inference, stale check between chunks
+- `ml/nerPostprocess.ts`: chunking (800 chars, overlap), label mapping (PER -> name, LOC -> location), locating words in text, dedupe
+- `ml/controller.ts`: status (file check + state), load/unload, detect with per-key latest-request tracking
+- `ml/transformersLoader.ts`: local-only configuration (no remote models, no CDN, no browser cache)
+- `detection/combine.ts`: merges model detections with regex detections (confidence, then length, then regex first)
+- If the model is unavailable the result says so and callers keep regex results
 
-## Tracking
-- `SessionRegistry`, `TrackingEngine`, serialized in `background/tracking.ts`; `dailyRepository` (IndexedDB) is the only analytics store
-
-## PII detection (Phase 6) `src/detection/`
-- `engine.ts`: `detectPii(text, options)`; normalizes text, runs detectors (chunked above 40,000 chars), resolves overlaps, maps spans back to the original
-- `normalize.ts`: NFKC, Indic/Arabic digits to ASCII, zero-width removal, offset map
-- `detectors/*`: modular detectors (credentials, indian, health, financial, personal, international); `util.ts` has `patternDetector` and `cueDetector`
-- `validators.ts`: Luhn, Verhoeff, GSTIN, IBAN
-- `merge.ts`: highest confidence, then longest span, then registry order wins an overlap
-- `redact.ts`: safe display of detected values (cards last 4, secrets hidden)
-- `types.ts`: categories with labels and groups, confidence levels
-- Phase 7 adds BERT-NER (names, locations) as another source feeding the same merge step
-
-## Storage
-- IndexedDB: analytics only (no prompts, no PII)
-- chrome.storage.local: settings (platform toggles, limits)
-- chrome.storage.session: tab sessions, tracking state, recent prompt ids, dashboard tab id; later PII mappings
-
-## Build
-- `vite build` (pages + public), `vite.background.config.ts` -> `background.js`, `vite.content.config.ts` -> `content.js`
+## PII detection (Phase 6) and storage, tracking, build
+- See Phase 6 notes: modular regex detectors, validators, overlap resolution, redaction for display
+- IndexedDB analytics only; settings in chrome.storage.local; sessions and (later) PII mappings in chrome.storage.session
+- Build: pages (popup, dashboard, offscreen) via `vite build`; background and content as IIFE bundles
 
 ## Decisions
-- Service worker is the single writer
-- Mappings deleted when the tab session ends; startup prune removes orphans
+- Service worker is the single writer; mappings deleted when the tab session ends
 - Regex and validators for structured IDs; BERT-NER for names and locations only
-- No remote code; only model data is downloaded
+- No remote code; no runtime downloads
