@@ -11,22 +11,23 @@
 - Reply: `{ ok: true, data } | { ok: false, error }`; errors never echo message contents
 - Caller authentication (`background/caller.ts`): extension page, or top-frame content script on a supported platform
 - Permissions per message type in `router.ts` (`ALLOWED`)
-- Broadcast `SETTINGS_UPDATED` reaches extension pages only; content scripts watch `chrome.storage.onChanged`
-- Popup keeps a port (`aipg-popup`) open; `popupPresence.ts` tracks it in memory
+- Popup keeps a port (`aipg-popup`) open so popup focus does not pause tracking
 
 ## Content layer
-- `adapters/*`, `adapters/dom.ts`, `adapterRuntime.ts` (see Phase 3 notes in code)
+- `adapters/*`, `adapters/dom.ts`, `adapterRuntime.ts`
 
 ## Tracking
-- `SessionRegistry`, `TrackingEngine`, serialized in `background/tracking.ts`
-- `reconcile()` credits time since lastSavedAt, then picks the tracked tab (active tab of focused window, or any non-minimized window while the popup is open; user not idle)
-- Gap > 150 s = suspension (credited as 0); heartbeat alarm every 1 min
-- `dailyRepository` (IndexedDB `daily`, key `date|platform`) is the only analytics store
+- `SessionRegistry`, `TrackingEngine`, serialized in `background/tracking.ts`; `dailyRepository` (IndexedDB) is the only analytics store
 
-## UI data flow
-- `src/ui/useSettings`, `src/ui/useRange` call the service worker; popup polls `GET_TODAY` every 3 s, dashboard pages poll `GET_RANGE` every 5 s
-- `src/shared/aggregate.ts` holds pure aggregation (summaries, daily series, heat levels, month grid)
-- Charts: Recharts (dashboard bundle only)
+## PII detection (Phase 6) `src/detection/`
+- `engine.ts`: `detectPii(text, options)`; normalizes text, runs detectors (chunked above 40,000 chars), resolves overlaps, maps spans back to the original
+- `normalize.ts`: NFKC, Indic/Arabic digits to ASCII, zero-width removal, offset map
+- `detectors/*`: modular detectors (credentials, indian, health, financial, personal, international); `util.ts` has `patternDetector` and `cueDetector`
+- `validators.ts`: Luhn, Verhoeff, GSTIN, IBAN
+- `merge.ts`: highest confidence, then longest span, then registry order wins an overlap
+- `redact.ts`: safe display of detected values (cards last 4, secrets hidden)
+- `types.ts`: categories with labels and groups, confidence levels
+- Phase 7 adds BERT-NER (names, locations) as another source feeding the same merge step
 
 ## Storage
 - IndexedDB: analytics only (no prompts, no PII)

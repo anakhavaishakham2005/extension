@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { CalendarPage } from './pages/CalendarPage';
+import { DetectionPlayground } from './pages/DetectionPlayground';
 import { OverviewPage } from './pages/OverviewPage';
 import { PlatformsPage } from './pages/PlatformsPage';
 import { UsageLimitsPage } from './pages/UsageLimitsPage';
@@ -35,6 +36,8 @@ function renderSection(id: SectionId, label: string): ReactNode {
       return <CalendarPage />;
     case 'platforms':
       return <PlatformsPage />;
+    case 'detection':
+      return <DetectionPlayground />;
     case 'limits':
       return <UsageLimitsPage />;
     default:

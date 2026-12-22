@@ -6,19 +6,16 @@
 - `npm.cmd test`
 - `npm.cmd run build`
 
-## Phase 5 results
-- Automated: (fill in after running)
-- Manual: see checklist below
+## Phase 6 results
+- Sandbox run by the assistant (TypeScript strict, ESLint, Vitest, detection + playground only): typecheck clean, lint clean, 75 detection tests passed in 9 files
+- User run in the full project: (fill in after running)
 
-## Manual checklist (Phase 5)
-1. Popup on an AI tab: "Tracking <platform>" and the time keeps ticking every second while open
-2. Popup open ~15 s: tracked time keeps growing (no pause)
-3. Dashboard Overview shows today's totals matching the popup
-4. Usage Analytics: all four period buttons work; charts and table update
-5. Calendar: today's cell is shaded, hover shows date and usage, click shows details, Prev/Next work, Next disabled on the current month
-6. Usage Limits: set 1 minute and 1 prompt, Save; popup bars appear and turn red when exceeded; 0 shows "no limit set"
-7. Change a limit in the dashboard while the popup is closed, open the popup: new limit shown
+## Manual checklist (Phase 6)
+1. Dashboard > Detection Settings > "Load sample (fake data)": 15 items found, sensitive ones partly hidden
+2. Type "my number is 9876543210": phone found (medium)
+3. Type "order 1234567890 on 2026-01-05, version 3.11.2": nothing found
+4. Type an invalid Aadhaar-like number "2341 2341 2345": nothing found; add the word "Aadhaar:" before it: low confidence
 
 ## Known limitations
-- Charts are not covered by automated tests (Recharts needs a real layout); pure aggregation and the calendar are
-- E2E tests will use local mock AI pages, not the real sites
+- Detector accuracy is checked with known samples, not a large real-world corpus
+- Charts and live sites are verified manually; E2E tests will use local mock AI pages
