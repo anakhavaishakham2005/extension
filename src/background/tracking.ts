@@ -5,22 +5,26 @@ import { PLATFORMS, type Platform } from '../shared/platform';
 import type { Settings } from '../shared/settings';
 import { buildTodaySnapshot, type DailyRecord, type TodaySnapshot } from '../shared/stats';
 import { getSettings } from '../settings/settingsService';
-import { SessionRegistry } from '../tracking/sessionRegistry';
 import { localDateKey } from '../tracking/time';
 import { TrackingEngine } from '../tracking/trackingEngine';
 import { chromeSessionStore, getActiveTabId, getTabPlatform, IDLE_SECONDS } from './browserEnv';
+import { mappingApi } from './mapping';
 import { isPopupOpen, registerPopupPresence } from './popupPresence';
+import { sessionRegistry } from './sessions';
 
 const HEARTBEAT_ALARM = 'tracking-heartbeat';
 const MAX_RANGE_DAYS = 400;
 
 const engine = new TrackingEngine({
   now: () => Date.now(),
-  sessions: new SessionRegistry(chromeSessionStore, () => crypto.randomUUID(), () => Date.now()),
+  sessions: sessionRegistry,
   kv: chromeSessionStore,
   daily: dailyRepository,
   getActiveTabId: () => getActiveTabId({ ignoreFocus: isPopupOpen() }),
   getTabPlatform,
+  // When a tab's session ends (tab closed, navigated away, platform switched or disabled),
+  // its temporary placeholder mapping is deleted with it.
+  onSessionEnded: (tabId, session) => mappingApi.clearSession(tabId, session.sessionId),
 });
 
 // All tracking state changes run one at a time.
@@ -87,6 +91,7 @@ async function init(): Promise<void> {
   const open = new Set(tabs.flatMap((tab) => (tab.id === undefined ? [] : [tab.id])));
   await serialize(async () => {
     await engine.prune(open);
+    await mappingApi.sweep(); // delete mappings that no longer belong to a live session
     await engine.reconcile();
   });
 }

@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ModelStatus, NerResult } from '../shared/ml';
 import type { TodaySnapshot } from '../shared/stats';
 import { DEFAULT_SETTINGS } from '../shared/settings';
 import type { Caller } from './caller';
+import { mappingApi } from './mapping';
+import { mlApi } from './ml';
 import { handleRequest } from './router';
 import { trackingApi } from './tracking';
 
@@ -13,6 +16,14 @@ vi.mock('./tracking', () => ({
     getRange: vi.fn(),
     settingsChanged: vi.fn(),
   },
+}));
+
+vi.mock('./mapping', () => ({
+  mappingApi: { assign: vi.fn(), resolve: vi.fn(), summary: vi.fn(), clearAll: vi.fn(), clearSession: vi.fn(), sweep: vi.fn() },
+}));
+
+vi.mock('./ml', () => ({
+  mlApi: { status: vi.fn(), load: vi.fn(), unload: vi.fn(), detect: vi.fn() },
 }));
 
 const EXT: Caller = { kind: 'extension' };
@@ -131,5 +142,92 @@ describe('handleRequest', () => {
     expect(trackingApi.getRange).toHaveBeenCalledWith('2026-01-01', '2026-01-31');
     expect(await handleRequest(request, CONTENT)).toEqual(FORBIDDEN);
     expect((await handleRequest({ ...request, from: 'bad' }, EXT)).ok).toBe(false);
+  });
+});
+
+describe('model requests', () => {
+  const status: ModelStatus = {
+    state: 'ready',
+    files: [],
+    modelId: 'bert-base-NER',
+    dtype: 'q8',
+    device: 'wasm',
+    runtimeVersion: '4.test',
+    storageBytes: 0,
+    loadMs: 1200,
+    error: null,
+  };
+  const found: NerResult = {
+    available: true,
+    reason: 'ok',
+    stale: false,
+    truncated: false,
+    entities: [{ category: 'name', start: 3, end: 8, score: 0.99 }],
+  };
+
+  it('lets only extension pages manage the model', async () => {
+    vi.mocked(mlApi.status).mockResolvedValue(status);
+    vi.mocked(mlApi.load).mockResolvedValue(status);
+    vi.mocked(mlApi.unload).mockResolvedValue({ ...status, state: 'not_loaded' });
+
+    expect(await handleRequest({ type: 'MODEL_STATUS' }, EXT)).toEqual({ ok: true, data: status });
+    expect(await handleRequest({ type: 'MODEL_LOAD' }, EXT)).toEqual({ ok: true, data: status });
+    expect((await handleRequest({ type: 'MODEL_UNLOAD' }, EXT)).ok).toBe(true);
+    for (const type of ['MODEL_STATUS', 'MODEL_LOAD', 'MODEL_UNLOAD']) {
+      expect(await handleRequest({ type }, CONTENT)).toEqual(FORBIDDEN);
+    }
+  });
+
+  it('runs detection for extension pages with their own key', async () => {
+    vi.mocked(mlApi.detect).mockResolvedValue(found);
+    const request = { type: 'NER_DETECT', text: 'Hi Rahul', requestKey: 'playground', requestId: 4 };
+    expect(await handleRequest(request, EXT)).toEqual({ ok: true, data: found });
+    expect(mlApi.detect).toHaveBeenCalledWith('Hi Rahul', 'playground', 4);
+  });
+
+  it('keys content-script requests by tab so tabs cannot cancel each other', async () => {
+    vi.mocked(mlApi.detect).mockResolvedValue(found);
+    const request = { type: 'NER_DETECT', text: 'Hi Rahul', requestKey: 'prompt', requestId: 1 };
+    await handleRequest(request, CONTENT);
+    expect(mlApi.detect).toHaveBeenCalledWith('Hi Rahul', 'tab7:prompt', 1);
+  });
+});
+
+describe('mapping requests', () => {
+  const items = [{ category: 'name', value: 'Rahul' }];
+
+  it('assigns placeholders for the calling tab only', async () => {
+    vi.mocked(mappingApi.assign).mockResolvedValue(['[name_1]']);
+    const reply = await handleRequest({ type: 'MAP_ASSIGN', items }, CONTENT);
+    expect(reply).toEqual({ ok: true, data: { placeholders: ['[name_1]'] } });
+    expect(mappingApi.assign).toHaveBeenCalledWith(7, 'claude', items);
+    expect(await handleRequest({ type: 'MAP_ASSIGN', items }, EXT)).toEqual(FORBIDDEN);
+  });
+
+  it('resolves placeholders for the calling tab only', async () => {
+    vi.mocked(mappingApi.resolve).mockResolvedValue({ '[name_1]': 'Rahul' });
+    const request = { type: 'MAP_RESOLVE', placeholders: ['[name_1]'] };
+    expect(await handleRequest(request, CONTENT)).toEqual({ ok: true, data: { values: { '[name_1]': 'Rahul' } } });
+    expect(mappingApi.resolve).toHaveBeenCalledWith(7, 'claude', ['[name_1]']);
+    expect(await handleRequest(request, EXT)).toEqual(FORBIDDEN);
+  });
+
+  it('reports a missing session instead of guessing', async () => {
+    vi.mocked(mappingApi.assign).mockResolvedValue(null);
+    vi.mocked(mappingApi.resolve).mockResolvedValue(null);
+    expect(await handleRequest({ type: 'MAP_ASSIGN', items }, CONTENT)).toEqual({ ok: false, error: 'No active session' });
+    expect(await handleRequest({ type: 'MAP_RESOLVE', placeholders: ['[name_1]'] }, CONTENT)).toEqual({
+      ok: false,
+      error: 'No active session',
+    });
+  });
+
+  it('lets only extension pages see the summary or clear mappings', async () => {
+    vi.mocked(mappingApi.summary).mockResolvedValue([]);
+    vi.mocked(mappingApi.clearAll).mockResolvedValue(2);
+    expect(await handleRequest({ type: 'MAP_SUMMARY' }, EXT)).toEqual({ ok: true, data: { sessions: [] } });
+    expect(await handleRequest({ type: 'MAP_CLEAR' }, EXT)).toEqual({ ok: true, data: { cleared: 2 } });
+    expect(await handleRequest({ type: 'MAP_SUMMARY' }, CONTENT)).toEqual(FORBIDDEN);
+    expect(await handleRequest({ type: 'MAP_CLEAR' }, CONTENT)).toEqual(FORBIDDEN);
   });
 });

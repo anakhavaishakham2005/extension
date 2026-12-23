@@ -27,6 +27,8 @@ export interface TrackingDeps {
   getActiveTabId(): Promise<number | null>;
   /** The platform the tab is currently showing, or null if it is not a supported platform. */
   getTabPlatform(tabId: number): Promise<Platform | null>;
+  /** Called after a tab session ended (tab closed, platform changed or disabled), e.g. to delete its mappings. */
+  onSessionEnded?: (tabId: number, session: TabSession) => Promise<void>;
 }
 
 /**
@@ -90,7 +92,14 @@ export class TrackingEngine {
   async endSession(tabId: number): Promise<void> {
     const state = await this.creditRunning(this.deps.now());
     if (state?.tabId === tabId) await this.deps.kv.remove(STATE_KEY);
-    await this.deps.sessions.end(tabId);
+    const ended = await this.deps.sessions.end(tabId);
+    if (ended) {
+      try {
+        await this.deps.onSessionEnded?.(tabId, ended);
+      } catch {
+        // A cleanup problem must not break tracking; leftovers are removed by the startup sweep.
+      }
+    }
     await this.reconcile();
   }
 

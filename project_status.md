@@ -1,14 +1,13 @@
 # Project Status
 
 ## Current phase
-Phase 7: Transformers.js + BERT-NER (awaiting user confirmation; real-model run pending)
+Phase 8: Temporary mapping system (awaiting user confirmation)
 
 ## Completed phases
-- Phases 1-5 (setup, MV3 foundation, adapters, tracking, popup/dashboard)
-- Phase 6: Regex PII detection engine (confirmed)
+- Phases 1-6 (setup, MV3 foundation, adapters, tracking, popup/dashboard, regex detection)
+- Phase 7: Local BERT-NER (confirmed working; Indian names are sometimes missed by the model, a known limitation)
 
 ## Pending phases
-8. Temporary mapping system
 9. Confirmation popup and selective masking
 10. Prompt masking engine
 11. Response restoration and copy
@@ -17,23 +16,24 @@ Phase 7: Transformers.js + BERT-NER (awaiting user confirmation; real-model run 
 14. Security audit, tests, packaging
 
 ## Implemented functionality
-- Phases 1-6 features
-- Local NER: `Xenova/bert-base-NER` (q8, about 109 MB) bundled in the extension under `public/models/bert-base-NER/`
-- Offscreen document hosts Transformers.js v4 (WASM, single thread); service worker relays `NER_DETECT`, `MODEL_STATUS/LOAD/UNLOAD`
-- Lazy load on first use, unload after 10 min idle, cool-down after a failed load, stale-request cancellation between chunks
-- Names (PER) and places (LOC) only; results never above 'medium' confidence; combined with regex detections (`combineDetections`)
-- Graceful fallback: if the model is missing or fails, detection continues with patterns only
-- Dashboard: Model Management page (files, status, load/unload, download links); Detection Settings test page uses the model
+- Phases 1-7 features
+- Temporary placeholder mapping per tab session (`[name_1]`, `[email_1]`, `[phone_1]`, `[card_1]` ...)
+- Same value (written differently) -> same placeholder; per-category counters; secrets compared exactly
+- Stored only in chrome.storage.session under `map:{tabId}:{sessionId}:{platform}`; never in IndexedDB, storage.local or logs
+- Isolation by tab, session and platform; tab and platform come from the message sender, session from the registry
+- Deleted when the session ends (tab closed, navigated away, platform switched or disabled); startup sweep removes orphans
+- Messages: `MAP_ASSIGN`, `MAP_RESOLVE` (content scripts, own tab only), `MAP_SUMMARY`, `MAP_CLEAR` (extension pages)
+- Dashboard "Privacy Protection" page: privacy summary, active mapping counts, "Clear all temporary mappings"
 
 ## Known issues
-- The real model run was not tested by the assistant (sandbox cannot reach Hugging Face or run Chrome); confirm with the manual checklist
-- BERT-base-NER is English-oriented and case-sensitive; recall for Indian names is lower
-- Texts over about 32,000 characters are only partly scanned by the model
-- No extension icons yet; detection is not connected to the AI sites yet (Phases 8-10)
+- Not connected to prompt masking yet (Phases 9-10) or response restoration (Phase 11)
+- Mappings are lost when the extension is reloaded (storage.session is cleared); old placeholders cannot then be restored
+- Originals sit unencrypted in browser memory (storage.session) and briefly in service-worker memory
+- 500 entries per session maximum; further values return null and must not be sent unmasked (Phase 10)
+- No extension icons yet
 
 ## Decisions
-- Model and ONNX Runtime WASM ship inside the extension: no runtime downloads, no CDN, no Hugging Face permission
-- Inference runs in the offscreen page (not in a nested Web Worker) to limit failure modes; it cannot block the AI tab or the service worker
-- Transformers.js returns no character offsets, so entities are located by matching letters in order
-- `useWasmCache=false` so no blob: scripts are needed under the extension CSP
-- Phase 8 (mapping) before Phase 9 (confirmation popup)
+- Tab session lifecycle owns the mapping lifecycle (`onSessionEnded` hook in the tracking engine)
+- A page reload keeps the session and mapping; leaving the site or closing the tab ends them
+- Shared `sessionRegistry` module used by tracking and mapping
+- Phase 9 (confirmation popup) next, then Phase 10 (masking engine) uses `MAP_ASSIGN`

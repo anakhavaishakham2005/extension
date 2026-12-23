@@ -29,3 +29,12 @@
 - Service worker is the single writer; mappings deleted when the tab session ends
 - Regex and validators for structured IDs; BERT-NER for names and locations only
 - No remote code; no runtime downloads
+
+## Temporary mapping (Phase 8)
+- `mapping/mappingManager.ts`: per-session record {counters, entries[placeholder, category, key, value]} plus an index of summaries; all operations serialized
+- `mapping/normalize.ts`: comparison keys (phones ignore +91/0, names/emails ignore case and spaces, identifiers ignore spaces/hyphens, secrets exact)
+- `mapping/placeholders.ts`: `[prefix_n]` format and detection pattern (used by Phase 11)
+- `background/mapping.ts`: resolves the caller's session from tab id + `sessionRegistry`; returns null when the tab has no session
+- Lifecycle: `TrackingEngine.endSession` -> `onSessionEnded` -> `mappingApi.clearSession`; `init()` sweeps mappings of dead sessions
+- Storage: chrome.storage.session only (memory, trusted contexts only, cleared on browser close / extension reload)
+- Requests: `MAP_ASSIGN` / `MAP_RESOLVE` content-only; `MAP_SUMMARY` / `MAP_CLEAR` extension-only; summaries never contain values

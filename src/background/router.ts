@@ -7,6 +7,7 @@ import {
 import { getSettings, saveSettings } from '../settings/settingsService';
 import type { Caller } from './caller';
 import { openDashboard } from './dashboard';
+import { mappingApi } from './mapping';
 import { mlApi } from './ml';
 import { trackingApi } from './tracking';
 
@@ -23,9 +24,14 @@ const ALLOWED: Record<RequestType, readonly Caller['kind'][]> = {
   MODEL_LOAD: ['extension'],
   MODEL_UNLOAD: ['extension'],
   NER_DETECT: ['extension', 'content'],
+  MAP_ASSIGN: ['content'],
+  MAP_RESOLVE: ['content'],
+  MAP_SUMMARY: ['extension'],
+  MAP_CLEAR: ['extension'],
 };
 
 const FORBIDDEN = { ok: false, error: 'Forbidden' } as const;
+const NO_SESSION = { ok: false, error: 'No active session' } as const;
 
 function broadcast(message: Broadcast): void {
   // Fails harmlessly when no extension page is open.
@@ -82,6 +88,20 @@ export async function handleRequest(raw: unknown, caller: Caller | null): Promis
         const key = caller.kind === 'content' ? `tab${caller.tabId}:${request.requestKey}` : request.requestKey;
         return { ok: true, data: await mlApi.detect(request.text, key, request.requestId) };
       }
+      case 'MAP_ASSIGN': {
+        if (caller.kind !== 'content') return FORBIDDEN;
+        const placeholders = await mappingApi.assign(caller.tabId, caller.platform, request.items);
+        return placeholders === null ? NO_SESSION : { ok: true, data: { placeholders } };
+      }
+      case 'MAP_RESOLVE': {
+        if (caller.kind !== 'content') return FORBIDDEN;
+        const values = await mappingApi.resolve(caller.tabId, caller.platform, request.placeholders);
+        return values === null ? NO_SESSION : { ok: true, data: { values } };
+      }
+      case 'MAP_SUMMARY':
+        return { ok: true, data: { sessions: await mappingApi.summary() } };
+      case 'MAP_CLEAR':
+        return { ok: true, data: { cleared: await mappingApi.clearAll() } };
     }
   } catch {
     return { ok: false, error: 'Request failed' };

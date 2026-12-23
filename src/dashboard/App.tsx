@@ -5,6 +5,7 @@ import { DetectionPlayground } from './pages/DetectionPlayground';
 import { ModelPage } from './pages/ModelPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PlatformsPage } from './pages/PlatformsPage';
+import { PrivacyPage } from './pages/PrivacyPage';
 import { UsageLimitsPage } from './pages/UsageLimitsPage';
 
 const SECTIONS = [
@@ -37,6 +38,8 @@ function renderSection(id: SectionId, label: string): ReactNode {
       return <CalendarPage />;
     case 'platforms':
       return <PlatformsPage />;
+    case 'privacy':
+      return <PrivacyPage />;
     case 'detection':
       return <DetectionPlayground />;
     case 'limits':

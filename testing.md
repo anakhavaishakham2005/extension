@@ -6,18 +6,18 @@
 - `npm.cmd test`
 - `npm.cmd run build`
 
-## Phase 7 results
-- Sandbox run by the assistant (strict TypeScript, ESLint, Vitest; ML, detection and messaging code): typecheck clean, lint clean, 132 tests passed; the offscreen page bundles with Vite and the bundle contains no eval or new Function
-- Not run by the assistant: the real model, Chrome, the full project (fill in after running)
+## Phase 8 results
+- Sandbox run by the assistant (strict TypeScript, ESLint, Vitest in jsdom; mapping, tracking, messaging and Privacy page code): typecheck clean, lint clean, 167 tests passed
+- User run in the full project: (fill in after running)
 
-## Manual checklist (Phase 7)
-1. Model Management: all 4 files OK; "Load model now" reaches "Loaded and ready"
-2. Offscreen console (chrome://extensions > Inspect views: offscreen.html): no red errors
-3. Detection Settings > "Load sample": Priya Nair and Bengaluru appear after about 1 second
-4. "I met Anita Sharma in Mumbai": a name and a location are found
-5. Rename `dist\models\bert-base-NER`, reload the extension: status says files missing and the test page shows "pattern results only"
-6. Network tab of the offscreen page shows no requests outside chrome-extension://
+## Manual checklist (Phase 8), using the page console of an AI tab
+1. Choose the "AI Privacy Guard" context in the console dropdown, run `chrome.runtime.sendMessage({type:'MAP_ASSIGN', items:[{category:'name', value:'Rahul'}]}).then(console.log)`: placeholders ['[name_1]']
+2. Run it again: still `[name_1]`; with value 'Priya': `[name_2]`
+3. In a second tab on another AI site, assign 'Rahul': `[name_1]` again (independent)
+4. Dashboard > Privacy Protection > Refresh: two rows with item counts, no values
+5. Reload the first AI tab: the mapping is still there; close it: after Refresh its row is gone
+6. Navigate a tab to a non-AI site: its row disappears
+7. "Clear all temporary mappings" asks for confirmation, then empties the list
 
 ## Known limitations
-- Model accuracy is not measured on a large corpus
-- E2E tests will use local mock AI pages, not the real sites
+- The manual console check stands in for masking, which arrives in Phase 10

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_MASK_ITEMS_PER_REQUEST, MaskItemSchema, type MappingSummary } from './mapping';
 import type { ModelStatus, NerResult } from './ml';
 import { PlatformSchema } from './platform';
 import { SettingsSchema, type Settings } from './settings';
@@ -24,6 +25,13 @@ export const RequestSchema = z.discriminatedUnion('type', [
     requestKey: z.string().min(1).max(48),
     requestId: z.number().int().min(0),
   }),
+  z.object({ type: z.literal('MAP_ASSIGN'), items: z.array(MaskItemSchema).min(1).max(MAX_MASK_ITEMS_PER_REQUEST) }),
+  z.object({
+    type: z.literal('MAP_RESOLVE'),
+    placeholders: z.array(z.string().max(80)).min(1).max(MAX_MASK_ITEMS_PER_REQUEST),
+  }),
+  z.object({ type: z.literal('MAP_SUMMARY') }),
+  z.object({ type: z.literal('MAP_CLEAR') }),
 ]);
 
 export type AppRequest = z.infer<typeof RequestSchema>;
@@ -42,6 +50,10 @@ export interface ResponseMap {
   MODEL_LOAD: ModelStatus;
   MODEL_UNLOAD: ModelStatus;
   NER_DETECT: NerResult;
+  MAP_ASSIGN: { placeholders: Array<string | null> };
+  MAP_RESOLVE: { values: Record<string, string> };
+  MAP_SUMMARY: { sessions: MappingSummary[] };
+  MAP_CLEAR: { cleared: number };
 }
 
 export type Reply<T extends RequestType> =
