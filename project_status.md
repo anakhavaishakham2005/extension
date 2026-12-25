@@ -1,39 +1,38 @@
 # Project Status
 
 ## Current phase
-Phase 8: Temporary mapping system (awaiting user confirmation)
+Phase 9: Confirmation popup and selective masking (awaiting user confirmation)
 
 ## Completed phases
-- Phases 1-6 (setup, MV3 foundation, adapters, tracking, popup/dashboard, regex detection)
-- Phase 7: Local BERT-NER (confirmed working; Indian names are sometimes missed by the model, a known limitation)
+- Phases 1-7 (setup, MV3, adapters, tracking, popup/dashboard, regex detection, local NER)
+- Phase 8: Temporary mapping system (confirmed)
 
 ## Pending phases
-9. Confirmation popup and selective masking
-10. Prompt masking engine
+10. Prompt masking engine (replace text in the box, verify the submitted prompt, block submit while unreviewed)
 11. Response restoration and copy
 12. Usage limit warnings: centered in-page dialog with OK and Stop (closes the tab)
 13. Settings and data management
 14. Security audit, tests, packaging
 
 ## Implemented functionality
-- Phases 1-7 features
-- Temporary placeholder mapping per tab session (`[name_1]`, `[email_1]`, `[phone_1]`, `[card_1]` ...)
-- Same value (written differently) -> same placeholder; per-category counters; secrets compared exactly
-- Stored only in chrome.storage.session under `map:{tabId}:{sessionId}:{platform}`; never in IndexedDB, storage.local or logs
-- Isolation by tab, session and platform; tab and platform come from the message sender, session from the registry
-- Deleted when the session ends (tab closed, navigated away, platform switched or disabled); startup sweep removes orphans
-- Messages: `MAP_ASSIGN`, `MAP_RESOLVE` (content scripts, own tab only), `MAP_SUMMARY`, `MAP_CLEAR` (extension pages)
-- Dashboard "Privacy Protection" page: privacy summary, active mapping counts, "Clear all temporary mappings"
+- Phases 1-8 features
+- `PromptGuard`: 700 ms after typing stops, regex + local model detection, then the confirmation popup
+- Popup (closed shadow DOM, bottom-right, never takes focus): one row per distinct value with checkbox (checked), category, partly hidden original, placeholder preview; Select all; Mask selected (N); Cancel
+- Placeholder preview (`MAP_PREVIEW`) stores nothing; `MAP_ASSIGN` reserves placeholders only for checked items on Mask
+- Cancel remembers the findings, so the same set is not offered again until it changes
+- Typing resumes -> popup closes; unchanged text is not rechecked (fingerprint, no text copy)
+- Model warm-up on the first keystroke; if the model is slower than 3 s the popup uses pattern results only
+- Only medium and high confidence items are offered (`POPUP_MIN_CONFIDENCE`, configurable in Phase 13)
 
 ## Known issues
-- Not connected to prompt masking yet (Phases 9-10) or response restoration (Phase 11)
-- Mappings are lost when the extension is reloaded (storage.session is cleared); old placeholders cannot then be restored
-- Originals sit unencrypted in browser memory (storage.session) and briefly in service-worker memory
-- 500 entries per session maximum; further values return null and must not be sent unmasked (Phase 10)
+- Mask does not change the prompt text yet (Phase 10); the popup says so after confirming
+- Sending is not blocked while findings are unreviewed (Phase 10)
+- Popup is fixed bottom-right and may overlap the AI site's composer on small windows
+- After clicking in the popup, focus is not returned to the prompt box (Phase 10)
+- Live-site behavior of the popup unverified by the assistant
 - No extension icons yet
 
 ## Decisions
-- Tab session lifecycle owns the mapping lifecycle (`onSessionEnded` hook in the tracking engine)
-- A page reload keeps the session and mapping; leaving the site or closing the tab ends them
-- Shared `sessionRegistry` module used by tracking and mapping
-- Phase 9 (confirmation popup) next, then Phase 10 (masking engine) uses `MAP_ASSIGN`
+- Popup styling uses the CSS object model (no style tags), so strict page security policies cannot block it
+- Preview does not persist originals; they are stored only after the user confirms
+- Phase 10 receives `ConfirmedMasking` (groups with spans and placeholders) through `onConfirmed`

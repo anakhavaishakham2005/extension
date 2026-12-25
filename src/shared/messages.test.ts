@@ -32,6 +32,8 @@ describe('RequestSchema', () => {
 
   it('validates mapping requests', () => {
     const item = { category: 'name', value: 'Rahul' };
+    expect(RequestSchema.safeParse({ type: 'MAP_PREVIEW', items: [item] }).success).toBe(true);
+    expect(RequestSchema.safeParse({ type: 'MAP_PREVIEW', items: [] }).success).toBe(false);
     expect(RequestSchema.safeParse({ type: 'MAP_ASSIGN', items: [item] }).success).toBe(true);
     expect(RequestSchema.safeParse({ type: 'MAP_ASSIGN', items: [] }).success).toBe(false);
     expect(RequestSchema.safeParse({ type: 'MAP_ASSIGN', items: [{ category: 'nope', value: 'x' }] }).success).toBe(false);

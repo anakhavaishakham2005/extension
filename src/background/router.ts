@@ -24,6 +24,7 @@ const ALLOWED: Record<RequestType, readonly Caller['kind'][]> = {
   MODEL_LOAD: ['extension'],
   MODEL_UNLOAD: ['extension'],
   NER_DETECT: ['extension', 'content'],
+  MAP_PREVIEW: ['content'],
   MAP_ASSIGN: ['content'],
   MAP_RESOLVE: ['content'],
   MAP_SUMMARY: ['extension'],
@@ -87,6 +88,11 @@ export async function handleRequest(raw: unknown, caller: Caller | null): Promis
         // Content scripts are keyed by their own tab so two tabs never cancel each other's requests.
         const key = caller.kind === 'content' ? `tab${caller.tabId}:${request.requestKey}` : request.requestKey;
         return { ok: true, data: await mlApi.detect(request.text, key, request.requestId) };
+      }
+      case 'MAP_PREVIEW': {
+        if (caller.kind !== 'content') return FORBIDDEN;
+        const placeholders = await mappingApi.preview(caller.tabId, caller.platform, request.items);
+        return placeholders === null ? NO_SESSION : { ok: true, data: { placeholders } };
       }
       case 'MAP_ASSIGN': {
         if (caller.kind !== 'content') return FORBIDDEN;

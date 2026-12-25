@@ -24,6 +24,12 @@ export const mappingApi = {
     return scope ? manager.assign(scope, items) : null;
   },
 
+  /** The placeholders `assign` would give, without storing anything; null when the tab has no session. */
+  async preview(tabId: number, platform: Platform, items: readonly MaskItem[]): Promise<Array<string | null> | null> {
+    const scope = await scopeFor(tabId, platform);
+    return scope ? manager.preview(scope, items) : null;
+  },
+
   /** Original values for known placeholders, or null when the tab has no active session. */
   async resolve(tabId: number, platform: Platform, placeholders: readonly string[]): Promise<Record<string, string> | null> {
     const scope = await scopeFor(tabId, platform);

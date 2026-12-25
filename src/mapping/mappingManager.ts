@@ -81,40 +81,52 @@ export class MappingManager {
   }
 
   /**
-   * Returns one placeholder per item (same order). The same value always gets the same placeholder in
-   * this session. `null` means the item could not be mapped (empty, too long, or the session is full).
+   * Hands out placeholders for `items` inside `record` (same order as the items). The same value always
+   * gets the same placeholder. `null` means the item could not be mapped (empty, too long, session full).
    */
-  assign(scope: SessionScope, items: readonly MaskItem[]): Promise<Array<string | null>> {
-    return this.serialize(async () => {
-      const record: MappingRecord = (await this.readRecord(scope)) ?? {
-        sessionId: scope.sessionId,
-        platform: scope.platform,
-        createdAt: this.now(),
-        counters: {},
-        entries: [],
-      };
-
-      const result: Array<string | null> = [];
-      for (const item of items) {
-        if (item.value.trim() === '' || item.value.length > MAX_VALUE_LENGTH) {
+  private allocate(record: MappingRecord, items: readonly MaskItem[]): Array<string | null> {
+    const result: Array<string | null> = [];
+    for (const item of items) {
+      if (item.value.trim() === '' || item.value.length > MAX_VALUE_LENGTH) {
+        result.push(null);
+        continue;
+      }
+      const key = `${item.category}:${mappingKey(item.category, item.value)}`;
+      let entry = record.entries.find((e) => e.key === key);
+      if (!entry) {
+        if (record.entries.length >= MAX_ENTRIES_PER_SESSION) {
           result.push(null);
           continue;
         }
-        const key = `${item.category}:${mappingKey(item.category, item.value)}`;
-        let entry = record.entries.find((e) => e.key === key);
-        if (!entry) {
-          if (record.entries.length >= MAX_ENTRIES_PER_SESSION) {
-            result.push(null);
-            continue;
-          }
-          const prefix = placeholderPrefix(item.category as PiiCategory);
-          const next = (record.counters[prefix] ?? 0) + 1;
-          record.counters[prefix] = next;
-          entry = { placeholder: formatPlaceholder(prefix, next), category: item.category, key, value: item.value };
-          record.entries.push(entry);
-        }
-        result.push(entry.placeholder);
+        const prefix = placeholderPrefix(item.category as PiiCategory);
+        const next = (record.counters[prefix] ?? 0) + 1;
+        record.counters[prefix] = next;
+        entry = { placeholder: formatPlaceholder(prefix, next), category: item.category, key, value: item.value };
+        record.entries.push(entry);
       }
+      result.push(entry.placeholder);
+    }
+    return result;
+  }
+
+  private emptyRecord(scope: SessionScope): MappingRecord {
+    return {
+      sessionId: scope.sessionId,
+      platform: scope.platform,
+      createdAt: this.now(),
+      counters: {},
+      entries: [],
+    };
+  }
+
+  /**
+   * Returns one placeholder per item (same order) and remembers them. The same value always gets the
+   * same placeholder in this session. `null` means the item could not be mapped.
+   */
+  assign(scope: SessionScope, items: readonly MaskItem[]): Promise<Array<string | null>> {
+    return this.serialize(async () => {
+      const record = (await this.readRecord(scope)) ?? this.emptyRecord(scope);
+      const result = this.allocate(record, items);
 
       await this.kv.set(recordKey(scope), record);
       const summary: MappingSummary = {
@@ -127,6 +139,17 @@ export class MappingManager {
       const index = (await this.readIndex()).filter((s) => summaryKey(s) !== recordKey(scope));
       await this.kv.set(INDEX_KEY, [...index, summary]);
       return result;
+    });
+  }
+
+  /**
+   * The placeholders `assign` would return for `items`, without remembering anything. Used by the
+   * confirmation popup, because originals are stored only once the user confirms.
+   */
+  preview(scope: SessionScope, items: readonly MaskItem[]): Promise<Array<string | null>> {
+    return this.serialize(async () => {
+      const draft = structuredClone((await this.readRecord(scope)) ?? this.emptyRecord(scope));
+      return this.allocate(draft, items);
     });
   }
 

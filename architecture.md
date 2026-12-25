@@ -38,3 +38,11 @@
 - Lifecycle: `TrackingEngine.endSession` -> `onSessionEnded` -> `mappingApi.clearSession`; `init()` sweeps mappings of dead sessions
 - Storage: chrome.storage.session only (memory, trusted contexts only, cleared on browser close / extension reload)
 - Requests: `MAP_ASSIGN` / `MAP_RESOLVE` content-only; `MAP_SUMMARY` / `MAP_CLEAR` extension-only; summaries never contain values
+
+## Confirmation popup (Phase 9) `src/content/prompt`, `src/content/ui`
+- `promptGuard.ts`: debounce (700 ms), detection (regex now, local model in parallel with a 3 s limit), grouping, dismissal memory, preview/assign requests, hands `ConfirmedMasking` to `onConfirmed`
+- `groups.ts`: folds repeated values (same normalization as the mapping), safe display text, signature of a set of findings
+- `fingerprint.ts`: length + FNV-1a fingerprint to detect changed text without keeping it
+- `ui/confirmDialog.ts`: closed shadow root, CSSOM styling, text-only rendering, key events isolated from the page, non-modal and focus-neutral
+- `MAP_PREVIEW` (content only): placeholders that `MAP_ASSIGN` would return, nothing stored
+- Flow: input event -> wait 700 ms -> detect -> group -> preview -> popup -> (select) -> Mask -> `MAP_ASSIGN` -> `onConfirmed` (Phase 10 replaces the text)

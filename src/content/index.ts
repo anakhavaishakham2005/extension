@@ -4,14 +4,28 @@ import { detectPlatform, type Platform } from '../shared/platform';
 import { SettingsSchema } from '../shared/settings';
 import { AdapterRuntime } from './adapterRuntime';
 import { getAdapter } from './adapters/registry';
+import { PromptGuard } from './prompt/promptGuard';
+import { createConfirmDialog } from './ui/confirmDialog';
 
 let runtime: AdapterRuntime | null = null;
+let guard: PromptGuard | null = null;
 let inputLogTimer: number | undefined;
 
-function createRuntime(platform: Platform): AdapterRuntime {
-  return new AdapterRuntime(getAdapter(platform), {
+function createRuntime(platform: Platform): { runtime: AdapterRuntime; guard: PromptGuard } {
+  const adapter = getAdapter(platform);
+  const promptGuard = new PromptGuard({
+    readText: () => {
+      const input = adapter.findInput();
+      return input ? adapter.readInputText(input) : null;
+    },
+    send: sendRequest,
+    dialog: createConfirmDialog(),
+  });
+
+  const adapterRuntime = new AdapterRuntime(adapter, {
     onInputBound: (input) => debug('input-bound', { tag: input.tagName }),
     onInputText: (text) => {
+      promptGuard.notifyInput();
       // Debug only: the length is logged, never the text.
       window.clearTimeout(inputLogTimer);
       inputLogTimer = window.setTimeout(() => debug('input', { length: text.length }), 500);
@@ -27,11 +41,14 @@ function createRuntime(platform: Platform): AdapterRuntime {
     },
     onStatusChange: (status) => debug('status', { ...status }),
   });
+  return { runtime: adapterRuntime, guard: promptGuard };
 }
 
 function apply(platform: Platform, enabled: boolean): void {
   if (enabled && runtime === null) {
-    runtime = createRuntime(platform);
+    const created = createRuntime(platform);
+    runtime = created.runtime;
+    guard = created.guard;
     runtime.start();
     debug('adapter-started', { platform });
     void sendRequest<'TAB_HELLO'>({ type: 'TAB_HELLO', platform }).then((reply) =>
@@ -39,7 +56,9 @@ function apply(platform: Platform, enabled: boolean): void {
     );
   } else if (!enabled && runtime !== null) {
     runtime.stop();
+    guard?.stop();
     runtime = null;
+    guard = null;
     debug('adapter-stopped', { platform });
   }
 }

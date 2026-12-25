@@ -25,6 +25,7 @@ export const RequestSchema = z.discriminatedUnion('type', [
     requestKey: z.string().min(1).max(48),
     requestId: z.number().int().min(0),
   }),
+  z.object({ type: z.literal('MAP_PREVIEW'), items: z.array(MaskItemSchema).min(1).max(MAX_MASK_ITEMS_PER_REQUEST) }),
   z.object({ type: z.literal('MAP_ASSIGN'), items: z.array(MaskItemSchema).min(1).max(MAX_MASK_ITEMS_PER_REQUEST) }),
   z.object({
     type: z.literal('MAP_RESOLVE'),
@@ -50,6 +51,7 @@ export interface ResponseMap {
   MODEL_LOAD: ModelStatus;
   MODEL_UNLOAD: ModelStatus;
   NER_DETECT: NerResult;
+  MAP_PREVIEW: { placeholders: Array<string | null> };
   MAP_ASSIGN: { placeholders: Array<string | null> };
   MAP_RESOLVE: { values: Record<string, string> };
   MAP_SUMMARY: { sessions: MappingSummary[] };

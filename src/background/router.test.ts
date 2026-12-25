@@ -19,7 +19,7 @@ vi.mock('./tracking', () => ({
 }));
 
 vi.mock('./mapping', () => ({
-  mappingApi: { assign: vi.fn(), resolve: vi.fn(), summary: vi.fn(), clearAll: vi.fn(), clearSession: vi.fn(), sweep: vi.fn() },
+    mappingApi: { assign: vi.fn(), preview: vi.fn(), resolve: vi.fn(), summary: vi.fn(), clearAll: vi.fn(), clearSession: vi.fn(), sweep: vi.fn() },
 }));
 
 vi.mock('./ml', () => ({
@@ -202,6 +202,16 @@ describe('mapping requests', () => {
     expect(reply).toEqual({ ok: true, data: { placeholders: ['[name_1]'] } });
     expect(mappingApi.assign).toHaveBeenCalledWith(7, 'claude', items);
     expect(await handleRequest({ type: 'MAP_ASSIGN', items }, EXT)).toEqual(FORBIDDEN);
+  });
+  
+    it('previews placeholders for the calling tab only', async () => {
+    vi.mocked(mappingApi.preview).mockResolvedValue(['[name_1]']);
+    const reply = await handleRequest({ type: 'MAP_PREVIEW', items }, CONTENT);
+    expect(reply).toEqual({ ok: true, data: { placeholders: ['[name_1]'] } });
+    expect(mappingApi.preview).toHaveBeenCalledWith(7, 'claude', items);
+    expect(await handleRequest({ type: 'MAP_PREVIEW', items }, EXT)).toEqual(FORBIDDEN);
+    vi.mocked(mappingApi.preview).mockResolvedValue(null);
+    expect(await handleRequest({ type: 'MAP_PREVIEW', items }, CONTENT)).toEqual({ ok: false, error: 'No active session' });
   });
 
   it('resolves placeholders for the calling tab only', async () => {

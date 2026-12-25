@@ -6,18 +6,19 @@
 - `npm.cmd test`
 - `npm.cmd run build`
 
-## Phase 8 results
-- Sandbox run by the assistant (strict TypeScript, ESLint, Vitest in jsdom; mapping, tracking, messaging and Privacy page code): typecheck clean, lint clean, 167 tests passed
-- User run in the full project: (fill in after running)
+## Phase 9 results
+- Sandbox run by the assistant (strict TypeScript, ESLint, Vitest in jsdom; detection, mapping, messaging and popup code): typecheck clean, lint clean, 200 tests passed
+- Not run by the assistant: live AI sites (fill in after running)
 
-## Manual checklist (Phase 8), using the page console of an AI tab
-1. Choose the "AI Privacy Guard" context in the console dropdown, run `chrome.runtime.sendMessage({type:'MAP_ASSIGN', items:[{category:'name', value:'Rahul'}]}).then(console.log)`: placeholders ['[name_1]']
-2. Run it again: still `[name_1]`; with value 'Priya': `[name_2]`
-3. In a second tab on another AI site, assign 'Rahul': `[name_1]` again (independent)
-4. Dashboard > Privacy Protection > Refresh: two rows with item counts, no values
-5. Reload the first AI tab: the mapping is still there; close it: after Refresh its row is gone
-6. Navigate a tab to a non-AI site: its row disappears
-7. "Clear all temporary mappings" asks for confirmation, then empties the list
+## Manual checklist (Phase 9), on ChatGPT / Claude / Gemini
+1. Type "My name is Rahul Menon, mail rahul.menon@gmail.com, phone 9876543210", then pause: the popup appears about 0.7 s later with name, email and phone rows, all checked, with [name_1], [email_1], [phone_1]
+2. Keep typing: the popup closes and typing is not interrupted
+3. Uncheck the email: it shows "Kept as typed" and the button says "Mask selected (2)"
+4. Cancel: nothing changes in the text; the same text does not bring the popup back
+5. Mask selected: the popup says the items were confirmed and the text is unchanged; Privacy Protection shows the tab with the item count
+6. "card 4111 1111 1111 1111 cvv 123": card shows only its last four digits, CVV is hidden
+7. Inspect the page: the popup host has a closed shadow root
+8. Disable the platform in the dashboard: no popup
 
 ## Known limitations
-- The manual console check stands in for masking, which arrives in Phase 10
+- Placeholders are reserved but the text is replaced only from Phase 10
